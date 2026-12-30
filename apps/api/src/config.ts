@@ -5,11 +5,7 @@ const flag = z
   .default('false')
   .transform((v) => v === 'true');
 
-// Treat `FOO=` in a .env file the same as FOO not being set.
-const optional = z
-  .string()
-  .optional()
-  .transform((v) => v || undefined);
+const optional = z.string().optional();
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -51,7 +47,8 @@ const schema = z.object({
 export type Config = z.infer<typeof schema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  const config = schema.parse(env);
+  // `FOO=` in a .env file means the same as FOO not being there.
+  const config = schema.parse(Object.fromEntries(Object.entries(env).filter(([, value]) => value !== '')));
   const problems: string[] = [];
 
   if (config.BILLING_PROVIDER === 'stripe') {
@@ -72,6 +69,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     if (config.BILLING_PROVIDER === 'mock' && config.MOCK_WEBHOOK_SECRET.startsWith('dev-only')) {
       problems.push('MOCK_WEBHOOK_SECRET must be changed');
     }
+    if (!env.ADMIN_PASSWORD) problems.push('ADMIN_PASSWORD must be set');
     if (config.CRAWLER_ALLOW_PRIVATE_NETWORK) {
       problems.push('CRAWLER_ALLOW_PRIVATE_NETWORK cannot be used');
     }

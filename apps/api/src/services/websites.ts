@@ -162,7 +162,7 @@ const limitReached = (plan: Plan) =>
   new HttpError(
     403,
     'website_limit',
-    `The ${plan.name} plan covers ${plan.maxWebsites === 1 ? '1 website' : `${plan.maxWebsites} websites`}. Upgrade to add more.`,
+    `The ${plan.name} plan covers ${plan.maxWebsites === 1 ? '1 website' : `${plan.maxWebsites} websites`}. Upgrade to use more.`,
   );
 
 function assertInterval(plan: Plan, minutes: number) {
