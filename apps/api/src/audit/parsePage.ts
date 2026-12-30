@@ -1,8 +1,24 @@
 import * as cheerio from 'cheerio';
-import type { HttpResult } from './http.js';
 import type { PageFacts } from './types.js';
 
-export function parsePage(res: HttpResult): { facts: PageFacts; links: string[] } {
+/** Plain data only, because it crosses into a worker thread. */
+export interface PageSource {
+  url: string;
+  status: number;
+  responseMs: number;
+  bytes: number;
+  body: string;
+  contentEncoding: string;
+  robotsHeader: string;
+}
+
+export interface ParsedPage {
+  facts: PageFacts;
+  links: string[];
+}
+
+/** Call this through parseSafely() for anything that came from the internet. */
+export function parsePage(res: PageSource): ParsedPage {
   const $ = cheerio.load(res.body);
   const text = (selector: string) => $(selector).first().text().replace(/\s+/g, ' ').trim() || null;
   const attr = (selector: string, name: string) => $(selector).first().attr(name)?.trim() || null;
@@ -18,13 +34,13 @@ export function parsePage(res: HttpResult): { facts: PageFacts; links: string[] 
     status: res.status,
     responseMs: res.responseMs,
     bytes: res.bytes,
-    compressed: /gzip|br|zstd|deflate/.test(res.headers.get('content-encoding') ?? ''),
+    compressed: /gzip|br|zstd|deflate/.test(res.contentEncoding),
     title: text('head > title') ?? text('title'),
     metaDescription: attr('meta[name="description" i]', 'content'),
     canonical: attr('link[rel="canonical" i]', 'href'),
     noindex:
       /noindex/i.test(attr('meta[name="robots" i]', 'content') ?? '') ||
-      /noindex/i.test(res.headers.get('x-robots-tag') ?? ''),
+      /noindex/i.test(res.robotsHeader),
     lang: attr('html', 'lang'),
     hasViewport: $('meta[name="viewport" i]').length > 0,
     headings: {

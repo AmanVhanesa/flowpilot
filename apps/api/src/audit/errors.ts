@@ -9,6 +9,7 @@ export type AuditErrorCode =
   | 'blocked'
   | 'robots_disallowed'
   | 'not_html'
+  | 'unparseable'
   | 'too_many_redirects';
 
 export class AuditError extends Error {

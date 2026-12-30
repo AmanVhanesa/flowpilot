@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { AuditError } from './errors.js';
 import { type HttpResult, request } from './http.js';
-import { parsePage } from './parsePage.js';
+import { parseSafely } from './parseSafely.js';
 import { loadRobots, type Robots } from './robots.js';
 import type { CrawlResult, PageFacts } from './types.js';
 
@@ -26,7 +26,7 @@ export async function crawl(startUrl: string): Promise<CrawlResult> {
   }
   assertUsable(home);
 
-  const first = parsePage(home);
+  const first = await parseSafely(home);
   const pages: PageFacts[] = [first.facts];
   const failedPages: CrawlResult['failedPages'] = [];
   const delay = Math.max(POLITE_DELAY_MS, robots.delayMs);
@@ -45,7 +45,7 @@ export async function crawl(startUrl: string): Promise<CrawlResult> {
       if (!sameSite(res.url, home.url) || seen.has(pageKey(res.url))) continue;
       seen.add(pageKey(res.url));
       if (res.status >= 400) failedPages.push({ url: link, reason: `HTTP ${res.status}` });
-      else if (isHtml(res)) pages.push(parsePage(res).facts);
+      else if (isHtml(res)) pages.push((await parseSafely(res)).facts);
     } catch (err) {
       // One bad inner page is a finding, not a reason to throw the audit away.
       failedPages.push({ url: link, reason: err instanceof AuditError ? err.message : 'Request failed' });

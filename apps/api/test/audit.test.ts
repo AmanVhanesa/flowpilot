@@ -2,25 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { parseReply } from '../src/ai/analyse.js';
 import { suggestFromRules } from '../src/ai/rules.js';
 import { CHECKS, slide } from '../src/audit/checks.js';
-import { type HttpResult, isPublicAddress } from '../src/audit/http.js';
-import { parsePage } from '../src/audit/parsePage.js';
+import { isPublicAddress } from '../src/audit/http.js';
+import { type PageSource, parsePage } from '../src/audit/parsePage.js';
+import { parseSafely } from '../src/audit/parseSafely.js';
 import { buildReport, CATEGORY_WEIGHTS } from '../src/audit/score.js';
 import type { CrawlResult } from '../src/audit/types.js';
 import { loadConfig } from '../src/config.js';
 import { TransientError } from '../src/lib/retry.js';
 import { GOOD_PAGE } from './helpers.js';
 
-const response = (body: string, overrides: Partial<HttpResult> = {}): HttpResult => ({
+const response = (body: string, overrides: Partial<PageSource> = {}): PageSource => ({
   url: 'https://example.com/',
   status: 200,
-  headers: new Headers({ 'content-encoding': 'br' }),
+  contentEncoding: 'br',
+  robotsHeader: '',
   body,
   bytes: body.length,
   responseMs: 100,
   ...overrides,
 });
 
-const crawlOf = (...pages: HttpResult[]): CrawlResult => ({
+const crawlOf = (...pages: PageSource[]): CrawlResult => ({
   requestedUrl: pages[0]!.url,
   finalUrl: pages[0]!.url,
   pages: pages.map((p) => parsePage(p).facts),
@@ -58,6 +60,22 @@ describe('page parser', () => {
   });
 });
 
+describe('parser isolation', () => {
+  const result = (body: string) => ({ ...response(body), headers: new Headers() });
+
+  it('gives the same answer from the worker thread', async () => {
+    const { facts, links } = await parseSafely(result(GOOD_PAGE));
+    expect(facts.title).toBe('A perfectly reasonable page title');
+    expect(links).toContain('https://example.com/about');
+  });
+
+  it('survives a page built to break parsers', async () => {
+    const outcome = await parseSafely(result('<div>'.repeat(500_000))).catch((err) => err);
+    // Either it copes or it reports an audit error. What it must not do is hang or crash us.
+    expect(outcome.facts ?? outcome.code).toBeTruthy();
+  });
+});
+
 describe('scoring', () => {
   it('has weights that add up to 100', () => {
     expect(Object.values(CATEGORY_WEIGHTS).reduce((a, b) => a + b)).toBe(100);
@@ -70,7 +88,7 @@ describe('scoring', () => {
   });
 
   it('scores a poor site low, worst issues first', () => {
-    const page = response(BAD_PAGE, { url: 'http://example.com/', headers: new Headers(), responseMs: 3000 });
+    const page = response(BAD_PAGE, { url: 'http://example.com/', contentEncoding: '', responseMs: 3000 });
     const site = { ...crawlOf(page), robotsTxt: { found: false }, sitemap: { found: false, url: null } };
     const report = buildReport(site, noPageSpeed);
     expect(report.overallScore).toBeLessThan(40);
@@ -97,6 +115,12 @@ describe('AI replies', () => {
     const reply = { summary: 'Needs work', suggestions: [{ ...suggestion, issueIds: ['title', 'made-up'] }] };
     const parsed = parseReply(`\`\`\`json\n${JSON.stringify(reply)}\n\`\`\``, report);
     expect(parsed.suggestions[0]!.issueIds).toEqual(['title']);
+  });
+
+  it('takes the priority from the report, not from the model', () => {
+    const overstated = { ...suggestion, priority: 'high', issueIds: ['heading-order'] };
+    const reply = JSON.stringify({ summary: 'Needs work', suggestions: [overstated] });
+    expect(parseReply(reply, report).suggestions[0]!.priority).toBe('low');
   });
 
   it('keeps the good suggestions when one is malformed, and understands our own category names', () => {
