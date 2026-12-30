@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  experimental: { agentUpgrade: false },
   // The browser only ever talks to this origin. That keeps the session cookies
   // first-party even though the API is hosted on another domain.
   async rewrites() {
