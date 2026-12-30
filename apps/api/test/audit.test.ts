@@ -99,6 +99,18 @@ describe('AI replies', () => {
     expect(parsed.suggestions[0]!.issueIds).toEqual(['title']);
   });
 
+  it('keeps the good suggestions when one is malformed, and understands our own category names', () => {
+    const suggestions = [{ ...suggestion, category: 'Performance' }, { title: 'No details' }];
+    const parsed = parseReply(JSON.stringify({ summary: 'Needs work', suggestions }), report);
+    expect(parsed.suggestions.map((s) => s.category)).toEqual(['speed']);
+  });
+
+  it('accepts an empty list only when there is nothing to fix', () => {
+    const reply = JSON.stringify({ summary: 'All good', suggestions: [] });
+    expect(() => parseReply(reply, report)).toThrow(TransientError);
+    expect(parseReply(reply, { ...report, issues: [] }).suggestions).toEqual([]);
+  });
+
   it.each(['Sure! Here are some tips.', '{"summary":"ok"}', ''])('asks for a retry on %j', (reply) => {
     expect(() => parseReply(reply, report)).toThrow(TransientError);
   });

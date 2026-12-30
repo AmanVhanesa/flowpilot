@@ -24,7 +24,9 @@ export function parseReply(reply: string, report: AuditReport): Analysis {
     throw new TransientError('The AI model did not return valid JSON');
   }
   const parsed = analysisSchema.safeParse(json);
-  if (!parsed.success) throw new TransientError('The AI model returned an incomplete answer');
+  // A flawless report leaves nothing to suggest. Any other report should produce something.
+  const isEmpty = parsed.data?.suggestions.length === 0 && report.issues.length > 0;
+  if (!parsed.success || isEmpty) throw new TransientError('The AI model returned an incomplete answer');
 
   const known = new Set(report.issues.map((i) => i.id));
   return {
