@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-hanken), system-ui, sans-serif;
+
+  --color-ink: #14161a;
+  --color-muted: #5a616b;
+  --color-line: #dcdfe3;
+  --color-wash: #f5f6f7;
+  --color-teal: #0b5d63;
+  --color-teal-dark: #084549;
+  --color-teal-wash: #e4efef;
+  --color-bad: #b3261e;
+  --color-bad-wash: #fbeceb;
+  --color-warn: #8a5300;
+  --color-warn-wash: #fdf3e1;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(20 22 26 / 0.45);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
