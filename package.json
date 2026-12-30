@@ -1,0 +1,21 @@
+{
+  "name": "flowpilot",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,magenta \"npm run dev -w api\" \"npm run dev -w web\"",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test -w api",
+    "seed": "npm run seed -w api"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
