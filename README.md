@@ -10,7 +10,7 @@ A small subscription SaaS. Users sign up, pick a plan and add their website. A b
 
 | | |
 |---|---|
-| App | _add the Vercel URL_ |
+| App | https://flowpilot-eosin-omega.vercel.app |
 | Test account | `demo@flowpilot.dev` / `demo-pass-2468` |
 | Admin account | `admin@flowpilot.dev` / _add the password set on the server_ |
 | Test card, payment succeeds | `4242 4242 4242 4242` |
